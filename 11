@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- PWA 重要標籤：讓網頁像 App 一樣全螢幕運行 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="米露選物">
+    <title>米露選物店訂單整理</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #F5AFAF;
+            --bg: #FCF8F8;
+            --text: #5D5D5D;
+            --white: #FFFFFF;
+            --shadow: rgba(245, 175, 175, 0.1);
+            --light-pink: #FFF9F9;
+            --border-dash: #E0E0E0;
+            --gray-bg: #F9F9F9;
+            --accent: #FF8E8E;
+            --sync-bg: #F9DFDF;
+            --sync-text: #8E6E6E;
+        }
+
+        /* 避免手機長按選取文字 */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Noto Sans TC', sans-serif;
+            color: var(--text);
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* 允許輸入框可以選取文字 */
+        input, textarea {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        body {
+            background-color: var(--bg);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            /* 解決 iPhone 底部安全區問題 */
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        header {
+            background-color: var(--white);
+            padding: 15px;
+            padding-top: calc(15px + env(safe-area-inset-top)); /* 適配瀏海屏 */
+            text-align: center;
+            border-bottom: 1px solid #EEE;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: var(--primary);
+            letter-spacing: 2px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .customer-section {
+            background: var(--white);
+            margin: 12px;
+            padding: 16px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--primary);
+            min-width: 65px;
+        }
+
+        .source-btn-group {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+        }
+
+        .source-btn {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #EEE;
+            background: #FFF;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .source-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .container {
+            padding: 0 12px 280px 12px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .product-card {
+            background: var(--white);
+            border-radius: 15px;
+            padding: 12px 8px;
+            text-align: center;
+            box-shadow: 0 4px 10px var(--shadow);
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 120px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .product-card.active {
+            border-color: var(--primary);
+            background-color: var(--light-pink);
+            transform: translateY(-2px);
+        }
+
+        .edit-heart {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            color: #FFD1D1;
+            font-size: 1rem;
+            padding: 5px;
+            transition: 0.2s;
+            z-index: 10;
+        }
+        .edit-heart:hover {
+            color: var(--accent);
+            transform: scale(1.2);
+        }
+
+        .product-name { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 15px; }
+        .product-price { font-size: 0.75rem; color: #AAA; }
+        .product-price::before { content: '單價 $'; }
+
+        .card-stats {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #FEE;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-qty { font-size: 0.65rem; color: #999; }
+        .stat-amount { font-size: 0.9rem; color: var(--accent); font-weight: 900; }
+        .stat-amount::before { content: '總額 $'; }
+
+        .add-card {
+            border: 2px dashed var(--border-dash);
+            background: transparent;
+            box-shadow: none;
+            justify-content: center;
+            align-items: center;
+            color: #AAA;
+        }
+        .add-icon { font-size: 1.8rem; color: #DDD; margin-bottom: 5px; }
+
+        .overlay {
+            position: fixed;
+            bottom: 0; left: 0; right: 0; top: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .modal-content {
+            background: var(--white);
+            width: 100%;
+            border-radius: 24px 24px 0 0;
+            padding: 24px 20px;
+            max-height: 85vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease-out;
+            padding-bottom: calc(24px + env(safe-area-inset-bottom));
+        }
+
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .spec-group-title {
+            font-size: 0.85rem; font-weight: 700; color: var(--primary);
+            padding: 15px 0 10px 0; display: block;
+        }
+
+        .spec-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr);
+            gap: 10px; margin-bottom: 10px;
+        }
+
+        .spec-select-btn {
+            background: #FFF; border: 1px solid #EEE; border-radius: 10px;
+            padding: 12px 8px; display: flex; flex-direction: column;
+            align-items: center; position: relative; cursor: pointer; transition: 0.2s;
+        }
+
+        .spec-select-btn.has-qty { border-color: var(--primary); background-color: var(--light-pink); }
+        .spec-label { font-size: 0.9rem; margin-bottom: 4px; }
+        .spec-qty-badge {
+            font-size: 0.75rem; background: var(--primary); color: white;
+            padding: 1px 8px; border-radius: 10px; font-weight: 700; min-width: 25px; text-align: center;
+        }
+
+        .minus-btn {
+            position: absolute; top: -5px; right: -5px; width: 22px; height: 22px;
+            background: #666; color: white; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-size: 1rem;
+            visibility: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .has-qty .minus-btn { visibility: visible; }
+
+        .footer-panel {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: var(--white); border-radius: 20px 20px 0 0;
+            box-shadow: 0 -5px 25px rgba(245, 175, 175, 0.3); 
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) 16px; 
+            z-index: 60;
+        }
+
+        .order-summary-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 5px 0 10px 0; border-bottom: 1px solid #F5F5F5; margin-bottom: 10px;
+            cursor: pointer;
+        }
+        .order-summary-header span { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+        .order-summary-header i { font-size: 0.8rem; color: #CCC; transition: 0.3s; }
+        .expanded i { transform: rotate(180deg); }
+
+        .order-items-list {
+            display: none; max-height: 200px; overflow-y: auto;
+            margin-bottom: 15px; border-radius: 10px; background: #FFF9F9;
+            padding: 8px;
+        }
+        .expanded .order-items-list { display: block; }
+
+        .summary-item {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            padding: 10px; border-bottom: 1px dashed #EEE;
+        }
+        .summary-item:last-child { border-bottom: none; }
+        .summary-info { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .summary-name { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+        .summary-specs-list { display: flex; flex-wrap: wrap; gap: 4px; }
+        .spec-tag-mini { font-size: 0.7rem; background: #EEE; padding: 2px 6px; border-radius: 4px; color: #777; }
+        .spec-tag-mini.billable { background: #FFEAEA; color: var(--accent); }
+
+        .summary-actions { display: flex; align-items: center; gap: 15px; }
+        .summary-price { font-size: 0.85rem; color: var(--accent); font-weight: 700; }
+        .summary-delete { color: #DDD; cursor: pointer; padding: 5px; transition: 0.2s; }
+        .summary-delete:hover { color: var(--accent); }
+
+        .total-row {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+        }
+        .total-amount { font-size: 1.4rem; color: var(--accent); font-weight: 900; }
+
+        .btn-group-footer {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .action-btn {
+            border: none;
+            padding: 14px;
+            border-radius: 15px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: white;
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .copy-btn {
+            background-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(245, 175, 175, 0.4);
+        }
+
+        .sheets-btn {
+            background-color: var(--sync-bg);
+            color: var(--sync-text);
+            box-shadow: 0 4px 12px rgba(249, 223, 223, 0.6);
+        }
+        
+        .sheets-btn i {
+            color: var(--sync-text);
+        }
+
+        .sheets-btn:disabled {
+            background-color: #CCC;
+            color: white;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .quick-select-section {
+            background: var(--gray-bg);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .quick-select-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 8px;
+            display: block;
+        }
+        .quick-select-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+        .select-tag {
+            background: #FFF;
+            border: 1px solid #EEE;
+            padding: 8px 4px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .select-tag.selected {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; color: var(--primary); }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #EEE; border-radius: 8px; font-size: 0.95rem; background: #FDFDFD; outline: none; }
+
+        #toast {
+            visibility: hidden; background: rgba(0,0,0,0.8); color: #fff; padding: 10px 20px;
+            border-radius: 30px; position: fixed; left: 50%; bottom: 220px; transform: translateX(-50%);
+            z-index: 1000; font-size: 0.85rem; transition: 0.3s;
+            text-align: center; max-width: 80%;
+        }
+        #toast.show { visibility: visible; }
+
+        @media (min-width: 600px) { .container { grid-template-columns: repeat(4, 1fr); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 id="shop-name">米露選物店</h1>
+</header>
+
+<section class="customer-section">
+    <div class="input-row">
+        <span class="input-label">客人名字</span>
+        <input type="text" id="cust-name" class="form-input" placeholder="輸入姓名..." style="padding: 8px 12px; font-size: 0.9rem;">
+    </div>
+    <div class="input-row">
+        <span class="input-label">下單來源</span>
+        <div class="source-btn-group">
+            <div class="source-btn" onclick="setSource('LINE', this)">LINE</div>
+            <div class="source-btn" onclick="setSource('脆', this)">脆</div>
+            <div class="source-btn" onclick="setSource('IG', this)">IG</div>
+        </div>
+    </div>
+    <div class="input-row">
+        <span class="input-label">日期</span>
+        <input type="date" id="order-date" class="form-input" style="padding: 8px 12px; font-size: 0.9rem;">
+    </div>
+</section>
+
+<div class="container" id="product-grid"></div>
+
+<!-- 規格選單 -->
+<div class="overlay" id="spec-overlay" onclick="closeModal('spec-overlay')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 id="spec-title" style="margin:0; color:var(--primary); font-size: 1.1rem;">選擇規格</h3>
+        <p style="font-size: 0.75rem; color:#AAA; margin: 5px 0 15px 0;">廠商規格僅供標記，不計入商品總金額。</p>
+        <div id="spec-groups-container"></div>
+        <button class="action-btn copy-btn" style="margin-top:20px; width: 100%;" onclick="closeModal('spec-overlay')">確認</button>
+    </div>
+</div>
+
+<!-- 新增/編輯商品介面 -->
+<div class="overlay" id="add-overlay" onclick="closeModal('add-overlay')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 id="modal-mode-title" style="margin:0; color:var(--primary); font-size: 1.1rem;">上架新商品</h3>
+        <input type="hidden" id="edit-product-id">
+        
+        <div class="form-group" style="margin-top:15px;">
+            <label>商品名稱</label>
+            <input type="text" id="quick-name" class="form-input" placeholder="例如：造型手辦">
+        </div>
+        <div class="form-group">
+            <label>單價</label>
+            <input type="number" id="quick-price" class="form-input" placeholder="0">
+        </div>
+
+        <div class="quick-select-section">
+            <span class="quick-select-title">📍 廠商選擇</span>
+            <div class="quick-select-grid" id="vendor-select-grid"></div>
+        </div>
+
+        <div class="quick-select-section">
+            <span class="quick-select-title">🎀 角色選擇</span>
+            <div class="quick-select-grid" id="char-select-grid"></div>
+        </div>
+
+        <div class="form-group">
+            <label>其他自定義規格</label>
+            <input type="text" id="quick-specs" class="form-input" placeholder="多個規格以逗號隔開">
+        </div>
+        
+        <div style="margin-top:20px; display:flex; flex-direction:column; gap:10px;">
+            <button class="action-btn copy-btn" id="save-product-btn" style="width: 100%;" onclick="saveProduct()">確認上架</button>
+            <button id="delete-product-btn" onclick="deleteProduct()" style="width:100%; border:1px solid #FFDADA; background:#FFF1F1; padding:12px; border-radius:12px; color:#FF8E8E; font-size:0.9rem; font-weight:700; display:none;">
+                <i class="fa-regular fa-trash-can"></i> 刪除此商品
+            </button>
+            <button onclick="closeModal('add-overlay')" style="width:100%; border:none; background:none; padding:10px; color:#AAA; font-size:0.85rem;">取消返回</button>
+        </div>
+    </div>
+</div>
+
+<!-- 底部控制台 -->
+<div class="footer-panel" id="footer-panel">
+    <div class="order-summary-header" onclick="toggleSummary()">
+        <span>已選清單 <small id="item-count" style="font-weight:normal; color:#AAA; margin-left:5px;">(0項)</small></span>
+        <i class="fa-solid fa-chevron-up"></i>
+    </div>
+    
+    <div class="order-items-list" id="order-items-list"></div>
+
+    <div class="total-row">
+        <span style="font-weight:700">全訂單總計</span>
+        <span class="total-amount" id="total-price">0</span>
+    </div>
+    
+    <div class="btn-group-footer">
+        <button class="action-btn copy-btn" onclick="copyOrder()" title="複製訂單文字">
+            <i class="fa-solid fa-file-invoice"></i> 複製訂單
+        </button>
+        <button id="sync-sheets-btn" class="action-btn sheets-btn" onclick="syncToGoogleSheets()" title="同步至雲端試算表">
+            <i class="fa-solid fa-cloud-arrow-up"></i> 雲端同步
+        </button>
+    </div>
+</div>
+
+<div id="toast">已複製</div>
+
+<script>
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxI0P6q5-0wgnQppYCzXjPh8bTf37mnIzi6p-mTWPKo613ppyQZfLdBOQ9hEcUuXYOg/exec";
+
+    const VENDOR_LIST = ["籠包", "妮小舖", "自己", "兩姐妹"];
+    const CHARACTER_LIST = ["Kitty", "美樂蒂", "酷洛米", "大耳狗", "布丁狗", "帕恰狗", "漢頓"];
+
+    const defaultProducts = [
+        { id: 1, name: "造型悠遊卡", price: 100, specs: ["籠包", "Kitty", "大耳狗"] },
+        { id: 2, name: "絨毛掛件", price: 290, specs: ["妮小舖", "酷洛米", "漢頓"] }
+    ];
+
+    let products = JSON.parse(localStorage.getItem('butter_orders_v17')) || defaultProducts;
+    let orderMap = new Map(); 
+    let clickCount = 0;
+    let summaryExpanded = false;
+    let currentSelectedTags = new Set();
+    let currentSource = "";
+
+    function init() {
+        document.getElementById('order-date').valueAsDate = new Date();
+        renderProducts();
+        setupSecretAdmin();
+        
+        // 禁止雙擊縮放（iOS）
+        document.addEventListener('touchstart', function (event) {
+            if (event.touches.length > 1) {
+                event.preventDefault();
+            }
+        }, { passive: false });
+    }
+
+    function setSource(source, btn) {
+        currentSource = source;
+        const btns = document.querySelectorAll('.source-btn');
+        btns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function renderProducts() {
+        const grid = document.getElementById('product-grid');
+        grid.innerHTML = '';
+        products.forEach(p => {
+            let totalShowQty = 0;
+            let billableQty = 0;
+
+            [...p.specs, 'default'].forEach(s => {
+                const q = orderMap.get(`${p.id}-${s}`) || 0;
+                totalShowQty += q;
+                if (!VENDOR_LIST.includes(s)) { billableQty += q; }
+            });
+
+            const subtotal = p.price * billableQty;
+            const card = document.createElement('div');
+            card.className = `product-card ${totalShowQty > 0 ? 'active' : ''}`;
+            card.onclick = () => openSpec(p.id);
+            
+            card.innerHTML = `
+                <i class="fa-solid fa-heart edit-heart" onclick="event.stopPropagation(); openEditModal(${p.id})"></i>
+                <div>
+                    <span class="product-name">${p.name}</span>
+                    <span class="product-price">${p.price}</span>
+                </div>
+                ${totalShowQty > 0 ? `
+                <div class="card-stats">
+                    <span class="stat-qty">共 ${totalShowQty} 件</span>
+                    <span class="stat-amount">${subtotal.toLocaleString()}</span>
+                </div>
+                ` : `<div class="card-stats" style="border-top:none;"><span style="font-size:0.65rem; color:#DDD;">點選加入</span></div>`}
+            `;
+            grid.appendChild(card);
+        });
+
+        const addCard = document.createElement('div');
+        addCard.className = 'product-card add-card';
+        addCard.onclick = () => openAddModal();
+        addCard.innerHTML = `<span class="add-icon">+</span><span style="font-size:0.75rem; font-weight:500;">新增商品</span>`;
+        grid.appendChild(addCard);
+        updateSummary();
+    }
+
+    function openSpec(prodId) {
+        const product = products.find(p => p.id === prodId);
+        if (!product) return;
+        
+        const container = document.getElementById('spec-groups-container');
+        document.getElementById('spec-title').innerText = product.name;
+        container.innerHTML = '';
+        
+        const vendors = product.specs.filter(s => VENDOR_LIST.includes(s));
+        const characters = product.specs.filter(s => CHARACTER_LIST.includes(s));
+        const others = product.specs.filter(s => !VENDOR_LIST.includes(s) && !CHARACTER_LIST.includes(s));
+
+        if (vendors.length > 0) renderGroupAsButtons(container, "📍 廠商 (不計費)", vendors, product);
+        if (characters.length > 0) renderGroupAsButtons(container, "🎀 角色/規格", characters, product);
+        if (others.length > 0) renderGroupAsButtons(container, "✨ 其他規格", others, product);
+        if (product.specs.length === 0) renderGroupAsButtons(container, "預設商品", ["default"], product);
+
+        document.getElementById('spec-overlay').style.display = 'flex';
+    }
+
+    function renderGroupAsButtons(parent, title, specs, product) {
+        const titleEl = document.createElement('div');
+        titleEl.className = 'spec-group-title';
+        titleEl.innerText = title;
+        parent.appendChild(titleEl);
+
+        const grid = document.createElement('div');
+        grid.className = 'spec-grid';
+
+        specs.forEach(s => {
+            const key = `${product.id}-${s}`;
+            const qty = orderMap.get(key) || 0;
+            const btn = document.createElement('div');
+            btn.className = `spec-select-btn ${qty > 0 ? 'has-qty' : ''}`;
+            btn.onclick = () => updateQty(key, 1, product.id);
+
+            btn.innerHTML = `
+                <span class="spec-label">${s === 'default' ? '單一規格' : s}</span>
+                <span class="spec-qty-badge">${qty}</span>
+                <div class="minus-btn" onclick="event.stopPropagation(); updateQty('${key}', -1, ${product.id})">−</div>
+            `;
+            grid.appendChild(btn);
+        });
+        parent.appendChild(grid);
+    }
+
+    function updateQty(key, delta, prodId) {
+        const current = orderMap.get(key) || 0;
+        const next = Math.max(0, current + delta);
+        if (next === 0) orderMap.delete(key); else orderMap.set(key, next);
+        if (document.getElementById('spec-overlay').style.display === 'flex') openSpec(prodId);
+        renderProducts();
+    }
+
+    function toggleSummary() {
+        summaryExpanded = !summaryExpanded;
+        const panel = document.getElementById('footer-panel');
+        if (summaryExpanded) panel.classList.add('expanded'); else panel.classList.remove('expanded');
+    }
+
+    function updateSummary() {
+        let orderTotal = 0;
+        let productCount = 0;
+        const listContainer = document.getElementById('order-items-list');
+        listContainer.innerHTML = '';
+
+        products.forEach(p => {
+            let productSpecs = [];
+            let productSubtotal = 0;
+            let hasSelection = false;
+
+            [...p.specs, 'default'].forEach(s => {
+                const qty = orderMap.get(`${p.id}-${s}`);
+                if (qty) {
+                    hasSelection = true;
+                    const isVendor = VENDOR_LIST.includes(s);
+                    const cost = isVendor ? 0 : (p.price * qty);
+                    productSubtotal += cost;
+                    productSpecs.push({ name: s, qty: qty, isVendor: isVendor });
+                }
+            });
+
+            if (hasSelection) {
+                productCount++;
+                orderTotal += productSubtotal;
+
+                const item = document.createElement('div');
+                item.className = 'summary-item';
+                
+                let specsHtml = productSpecs.map(spec => `
+                    <span class="spec-tag-mini ${!spec.isVendor ? 'billable' : ''}">
+                        ${spec.name === 'default' ? '單一規格' : spec.name} x${spec.qty}
+                    </span>
+                `).join('');
+
+                item.innerHTML = `
+                    <div class="summary-info">
+                        <span class="summary-name">${p.name}</span>
+                        <div class="summary-specs-list">${specsHtml}</div>
+                    </div>
+                    <div class="summary-actions">
+                        <span class="summary-price">$${productSubtotal.toLocaleString()}</span>
+                        <i class="fa-regular fa-trash-can summary-delete" onclick="removeWholeProduct(${p.id})"></i>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            }
+        });
+
+        if (productCount === 0) listContainer.innerHTML = '<div style="text-align:center; padding:20px; color:#CCC; font-size:0.8rem;">尚未選購商品</div>';
+        document.getElementById('item-count').innerText = `(${productCount}項商品)`;
+        document.getElementById('total-price').innerText = orderTotal.toLocaleString();
+    }
+
+    function removeWholeProduct(prodId) {
+        const product = products.find(p => p.id === prodId);
+        if (product) {
+            [...product.specs, 'default'].forEach(s => {
+                orderMap.delete(`${prodId}-${s}`);
+            });
+            renderProducts();
+        }
+    }
+
+    function renderQuickSelects(existingSpecs = []) {
+        currentSelectedTags = new Set(existingSpecs);
+        const vGrid = document.getElementById('vendor-select-grid');
+        const cGrid = document.getElementById('char-select-grid');
+        vGrid.innerHTML = ''; cGrid.innerHTML = '';
+
+        VENDOR_LIST.forEach(v => {
+            const tag = document.createElement('div');
+            tag.className = `select-tag ${currentSelectedTags.has(v) ? 'selected' : ''}`;
+            tag.innerText = v;
+            tag.onclick = () => toggleTag(v);
+            vGrid.appendChild(tag);
+        });
+
+        CHARACTER_LIST.forEach(c => {
+            const tag = document.createElement('div');
+            tag.className = `select-tag ${currentSelectedTags.has(c) ? 'selected' : ''}`;
+            tag.innerText = c;
+            tag.onclick = () => toggleTag(c);
+            cGrid.appendChild(tag);
+        });
+        updateQuickSpecsInput();
+    }
+
+    function toggleTag(tagName) {
+        if (currentSelectedTags.has(tagName)) currentSelectedTags.delete(tagName);
+        else currentSelectedTags.add(tagName);
+        renderQuickSelects(Array.from(currentSelectedTags));
+    }
+
+    function updateQuickSpecsInput() {
+        const input = document.getElementById('quick-specs');
+        let manualSpecs = input.value.split(/[,，]/).map(s => s.trim()).filter(s => s && !VENDOR_LIST.includes(s) && !CHARACTER_LIST.includes(s));
+        let finalSpecs = Array.from(currentSelectedTags).concat(manualSpecs);
+        input.value = finalSpecs.join(', ');
+    }
+
+    function openEditModal(prodId) {
+        const product = products.find(p => p.id === prodId);
+        if (!product) return;
+        document.getElementById('modal-mode-title').innerText = "編輯商品資訊";
+        document.getElementById('edit-product-id').value = product.id;
+        document.getElementById('quick-name').value = product.name;
+        document.getElementById('quick-price').value = product.price;
+        document.getElementById('quick-specs').value = product.specs.join(', ');
+        renderQuickSelects(product.specs);
+        document.getElementById('save-product-btn').innerText = "儲存修改";
+        document.getElementById('delete-product-btn').style.display = 'block';
+        document.getElementById('add-overlay').style.display = 'flex';
+    }
+
+    function openAddModal() {
+        document.getElementById('modal-mode-title').innerText = "上架新商品";
+        document.getElementById('edit-product-id').value = "";
+        document.getElementById('quick-name').value = "";
+        document.getElementById('quick-price').value = "";
+        document.getElementById('quick-specs').value = "";
+        renderQuickSelects([]);
+        document.getElementById('save-product-btn').innerText = "確認上架";
+        document.getElementById('delete-product-btn').style.display = 'none';
+        document.getElementById('add-overlay').style.display = 'flex';
+    }
+
+    function saveProduct() {
+        const editId = document.getElementById('edit-product-id').value;
+        const name = document.getElementById('quick-name').value;
+        const price = parseInt(document.getElementById('quick-price').value);
+        const specsText = document.getElementById('quick-specs').value;
+        if (!name || isNaN(price)) { showToast("請輸入完整名稱與單價"); return; }
+        const specs = specsText ? specsText.split(/[,，]/).map(s => s.trim()).filter(s => s) : [];
+
+        if (editId) {
+            const idx = products.findIndex(p => p.id == editId);
+            if (idx !== -1) { products[idx] = { ...products[idx], name, price, specs }; showToast("編輯成功"); }
+        } else {
+            products.push({ id: Date.now(), name, price, specs }); showToast("上架成功");
+        }
+        localStorage.setItem('butter_orders_v17', JSON.stringify(products));
+        renderProducts();
+        closeModal('add-overlay');
+    }
+
+    function deleteProduct() {
+        const editId = document.getElementById('edit-product-id').value;
+        if (!editId || !confirm("確定要刪除這件商品？相關選購記錄也會消失。")) return;
+        products = products.filter(p => p.id != editId);
+        localStorage.setItem('butter_orders_v17', JSON.stringify(products));
+        renderProducts();
+        closeModal('add-overlay');
+        showToast("商品已刪除");
+    }
+
+    function copyOrder() {
+        if (orderMap.size === 0) { showToast("購物籃是空的唷！"); return; }
+        const custName = document.getElementById('cust-name').value;
+        const orderDate = document.getElementById('order-date').value;
+        let total = 0;
+        let text = "✨米露選物店 ✨\n";
+        if (custName || currentSource || orderDate) {
+            text += `【客人資料】\n`;
+            if (custName) text += `名字：${custName}\n`;
+            if (currentSource) text += `來源：${currentSource}\n`;
+            if (orderDate) text += `日期：${orderDate}\n`;
+            text += `\n`;
+        }
+        text += `跟您確認一下商品，預購/連線商品會收款後進行採購喔～٩(๑❛ᴗ❛๑)۶\n\n統一留$20到貨走賣貨便(+$38運費)\n`;
+        products.forEach(p => {
+            let itemText = `▫️${p.name} \n`;
+            let hasVisibleSpecs = false;
+            [...p.specs, 'default'].forEach(s => {
+                const qty = orderMap.get(`${p.id}-${s}`);
+                if (qty) {
+                    const isVendor = VENDOR_LIST.includes(s);
+                    const sub = isVendor ? 0 : (p.price * qty);
+                    if (!isVendor) {
+                        hasVisibleSpecs = true;
+                        itemText += `   - ${s === 'default' ? '基本量' : s} ${qty}個 $${sub.toLocaleString()}\n`;
+                    }
+                    total += sub;
+                }
+            });
+            if (hasVisibleSpecs) text += itemText;
+        });
+        const bankRemit = total >= 20 ? total - 20 : 0;
+        text += `------------------\n總金額共$${total.toLocaleString()}\n匯款金額為$${bankRemit.toLocaleString()} 統一留$20到貨走賣貨便(+$38運費)\n\n銀行帳戶 824 連線商業銀行\n帳號 111018474129\n\n再麻煩匯款後提供截圖/末5碼\n匯款視為確定訂單，後續無法退款\n\n謝謝您`;
+        const el = document.createElement("textarea"); el.value = text;
+        document.body.appendChild(el); el.select(); document.execCommand('copy');
+        document.body.removeChild(el); showToast("訂單文字已複製！");
+    }
+
+    async function syncToGoogleSheets() {
+        if (orderMap.size === 0) { showToast("無資料可同步"); return; }
+        const custName = document.getElementById('cust-name').value || "未命名";
+        const orderDate = document.getElementById('order-date').value || new Date().toISOString().split('T')[0];
+        const source = currentSource || "未選來源";
+        const btn = document.getElementById('sync-sheets-btn');
+        let rows = [];
+        products.forEach(p => {
+            [...p.specs, 'default'].forEach(s => {
+                const qty = orderMap.get(`${p.id}-${s}`);
+                if (qty) {
+                    const isVendor = VENDOR_LIST.includes(s);
+                    if (!isVendor) {
+                        const specLabel = s === 'default' ? '基本' : s;
+                        const subtotal = p.price * qty;
+                        rows.push({
+                            date: orderDate,
+                            name: custName,
+                            source: source,
+                            item: p.name,
+                            spec: specLabel,
+                            qty: qty,
+                            price: subtotal
+                        });
+                    }
+                }
+            });
+        });
+        if (rows.length === 0) { showToast("未選購任何計費商品"); return; }
+        btn.disabled = true;
+        showToast("🚀 同步中...");
+        try {
+            await fetch(GAS_WEB_APP_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                cache: 'no-cache',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(rows)
+            });
+            showToast("✅ 同步完成！");
+        } catch (error) {
+            console.error("Sync Error:", error);
+            showToast("❌ 同步失敗");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function showToast(msg) {
+        const t = document.getElementById('toast'); t.innerText = msg;
+        t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function setupSecretAdmin() {
+        document.getElementById('shop-name').onclick = () => {
+            clickCount++;
+            if (clickCount >= 10) {
+                if(confirm("確定要清除所有商品與訂單數據嗎？")) { localStorage.removeItem('butter_orders_v17'); location.reload(); }
+                clickCount = 0;
+            }
+        };
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
